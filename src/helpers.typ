@@ -146,6 +146,14 @@
   image("./../assets/logo_umit_" + color + "_" + variant + ".svg", ..args)
 }
 
+// Background image of the package, `name` "bettelwurf" (slides) or "umit";
+// `args` (e.g. width) are passed to image
+#let background-image(name: "bettelwurf", ..args) = {
+  assert(name in ("bettelwurf", "umit"), message:
+    "Argument 'name' of background-image must be one of [\"bettelwurf\", \"umit\"], but was set to " + repr(name))
+  image("./../assets/background_" + name + ".jpg", ..args)
+}
+
 // White logo of an institute: `institute` is a key of institutes (data.typ),
 // auto: the one of the option 'institute'; `args` (e.g. height) are passed to
 // image. An own institute of the option (dictionary) gives its logo as given,

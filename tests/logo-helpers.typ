@@ -6,3 +6,5 @@ Logos
 #bmim.umit-logo(color: "blue", subtitle: false, height: 20pt)
 #bmim.institute-logo(height: 20pt)
 #bmim.institute-logo(institute: "iace", height: 20pt)
+#bmim.background-image(height: 20pt)
+#bmim.background-image(name: "umit", height: 20pt)
