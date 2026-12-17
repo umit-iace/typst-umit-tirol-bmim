@@ -8,6 +8,7 @@
   empty-sheets: auto,
   total-time: [90min],
   show-hints: true,
+  task-show-points: true,
   institute: "ims",
   lang: "de",
 )
@@ -31,8 +32,8 @@
       Take a look in the solution
     ],
     solution: [
-      Solution is $1+1=2$.
-      w/e @task:main1 before @task:sub2
+      Solution is $1+1=2 #pt(6)$.
+      w/e @task:main1 before @task:sub2 #pt(4)
     ]
   ),
   (
@@ -63,7 +64,10 @@
     Take a look in the solution
   ],
   solution: [
-    Solution of @task:main2 is $1+1=2$.
+    Solution of @task:main2 is #pt(3)
+    $
+      1+1 & = 2 #pt(7)
+    $
   ]
 )
 

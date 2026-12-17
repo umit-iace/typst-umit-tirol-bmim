@@ -1,5 +1,5 @@
 #import "variant.typ": article, exam, exercise, flyer, lecture, letter, poster, report, slides, thesis, workbook
-#import "task.typ": task
+#import "task.typ": task, pt
 #import "helpers.typ": mainmatter, backmatter, translated-month, print-date-time, abstract, build-vcard, build-vcalendar, umit-logo, institute-logo, background-image
 #import "list.typ": enum-label, wrapped-enum-numbering, heading-prefix-numbering
 #import "layout.typ": poster-box, flyer-heading, flyer-badge

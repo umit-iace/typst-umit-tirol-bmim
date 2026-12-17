@@ -1,9 +1,24 @@
 #import "helpers.typ"
-#import "options.typ": options, color
+#import "options.typ": options, color, main-font
 #import "check.typ": assert-set, assert-no-extra
 #let t-count = counter("bmim-task")
 #let t-points = state("bmim-task-points", ())
 #let t-solutions = state("bmim-task-solutions", ())
+// sum of the partial points (pt) of the solution being shown, none if unused
+#let t-partial = state("bmim-task-partial", none)
+
+// Partial points at a place of a solution (text or equation), e.g. `#pt(1)`;
+// if used, their sum must equal the points of the (sub)task.
+#let pt(points) = {
+  t-partial.update(s => if s == none { points } else { s + points })
+  // box: same look in text and in equations
+  context {
+    let opts = options.final()
+    // main font: in equations the math font would be used
+    if opts.task-show-points { box(stroke: .5pt, inset: (x: .2em), outset: (y: .2em),
+      text(font: main-font(opts))[#points #opts.spell.points-short]) }
+  }
+}
 
 #let total-count() = t-points.final().len()
 #let task-points() = t-points.final().map(array.sum.with(default: 0))
@@ -215,15 +230,26 @@
     )}
 
     // subtasks: one enum item per solution
-    let sol-style(it, p) = {
-      let body = [#it \ #show-points(p) ]
+    let sol-style(it, p, sub) = {
+      let check = context {
+        let sum = t-partial.get()
+        // number as shown, e.g. with task-wrap-counter
+        let loc = query(t-label(tasknum)).first().location()
+        let num = numbering(task-numbering(opts), ..t-count.at(loc)) + sub
+        if sum != none { assert(sum == p, message:
+          "Partial points of the solution of task " + num + " sum to " + str(sum) +
+          ", but its points are " + str(p)
+        )}
+      }
+      let body = [#t-partial.update(none)#it#check \ #show-points(p) ]
       if is-super { enum.item(body) } else { body }
     }
     let solution = (
       if is-super {
-        subtasks.map(sub => sub.solution).zip(points)
+        subtasks.map(sub => sub.solution).zip(points).enumerate().map(((i, (sol, p))) =>
+          (sol, p, " " + numbering("a)", i + 1)))
       } else {(
-        (solution, points.first(default:0)),
+        (solution, points.first(default:0), ""),
       )}
     ).map(tmp => sol-style(..tmp)).join()
 

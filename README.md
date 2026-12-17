@@ -159,6 +159,16 @@ except `flyer`, `letter` and `slides`.
   ```
 Missing or misspelled arguments are reported with an error message.
 
+Partial points for grading are marked with `pt` anywhere in a solution, in
+text or in equations; if used, their sum must equal the points of the
+(sub)task, otherwise compilation fails. They are shown as a framed
+"1 P." only with `task-show-points: true`:
+  ```typst
+  // import pt along with task, e.g. `as bmim: task, pt`
+  #task(points: 3, description: [...],
+    solution: [Approach #pt(1) $ x = 2 #pt(2) $])
+  ```
+
 ### Own title, outline and section slides
 
 The options `title-slide`, `outline-slide` and `section-slide` of
