@@ -1,4 +1,4 @@
-#import "@preview/touying:0.8.0": *
+#import "@preview/touying:0.8.1": *
 #import "helpers.typ": print-date, pick-logo, place-institute-logo, umit-lang
 #import "options.typ": options
 

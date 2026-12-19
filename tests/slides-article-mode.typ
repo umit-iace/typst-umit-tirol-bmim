@@ -4,7 +4,7 @@
 // expect-text: Prose instead of bullets.
 // expect-text: Only in the article.
 #import "/src/lib.typ" as bmim
-#import "@preview/touying:0.8.0": article-only, article-text, slides-only
+#import "@preview/touying:0.8.1": article-only, article-text, slides-only
 #show: bmim.slides(title: ([Control design strategies], [Short]), subtitle: [The subtitle], authors: ([A], [B]), lang: "en", article-mode: true)
 #bmim.title-slide()
 = Motivation

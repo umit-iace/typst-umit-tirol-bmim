@@ -1,5 +1,5 @@
 #import "/src/lib.typ" as bmim 
-#import "@preview/touying:0.8.0": touying-slide-wrapper, touying-slide, pause, uncover, meanwhile, cols, lazy-v
+#import "@preview/touying:0.8.1": touying-slide-wrapper, touying-slide, pause, uncover, meanwhile, cols, lazy-v
 
 #show: bmim.slides(
   title: (
