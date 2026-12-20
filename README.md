@@ -228,6 +228,26 @@ title block of that variant:
 The global options `lists` and `frontmatter` of the slides apply to the
 `"lecture"` and `"workbook"` variants, e.g. `lists: (image, table)`.
 
+### Slides as HTML
+
+Compiled to HTML, `slides` does not use touying but writes one self-contained
+page with a `<section>` per slide, which presents itself in the browser
+(arrow keys, overview, pen and laser pointer):
+  ```bash
+  % typst compile --features html --format html slides.typ slides.html
+  ```
+Typst's HTML export is experimental, so is this output. `= Section` gives a
+section slide (unless `section-slide: none` or `<touying:skip>`), `== Slide` a
+slide; `#bmim.title-slide()` and `#bmim.outline-slide()` give their HTML
+counterparts. `#pause`, `#meanwhile`, `#uncover("n-")[..]` and `#only("n-")[..]`
+become steps (only the start of a range counts), article-only content and
+speaker notes are left out, as are touying's `#slide[..]` and other touying
+animations. Own slide functions of the options `title-slide`,
+`outline-slide` and `section-slide` give the default HTML slide.
+`bmim.dual(kind, pdf, ..)` gives content an own HTML form: `kind` `"span"` or
+`"div"` with `body` (and `class`, `style`), `"switch"` with `contents` shown one
+after another, or `"qed"`.
+
 ### Helpers
 
 | Function | Description |

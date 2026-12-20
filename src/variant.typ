@@ -4,6 +4,7 @@
 #import "list.typ": *
 #import "task.typ"
 #import "slides.typ": *
+#import "html.typ": html-slides
 
 #let item-cnt = counter("bmim-item")
 
@@ -835,146 +836,180 @@
     size: opts.size,
   )
 
-  show: touying-slides.with(
-    config-page(
-      ..utils.page-args-from-aspect-ratio(aspect-ratio),
-      margin: (
-        top: page.height * 3.5%,
-        bottom: page.height * 2.6%,
-        x: margins.x,
-      ),
-      header: self => {
-        set std.align(top)
-        utils.call-or-display(self, self.store.header)
-      },
-      footer: self => {
-        set std.align(bottom)
-        set text(size: 10pt)
-        utils.call-or-display(self, self.store.footer)
-      },
-      header-ascent: 0pt,
-      footer-descent: 0pt,
-    ),
-    config-info(
-      title: title,
-      subtitle: subtitle,
-      authors: authors,
-      authors-short: authors-short,
-      date: date,
-      institution: institution,
-      conference: conference,
-      location: location,
-      extra: (
-        opts: opts
-      ),
-    ),
-    config-common(
-      new-section-slide-fn: if section-slide != auto {
-        section-slide
-      } else {
-        new-section-slide
-      },
-      show-bibliography-as-footnote: bib-as-footnote,
-      handout: handout,
-      show-notes-on-second-screen: notes,
-      export-mode: if article-mode { "article" } else { "slides" },
-      // a variant of this template renders the article mode (option
-      // article-variant), with the information of the slides; a function gets
-      // it as dictionary and returns a variant, e.g. info => workbook(..)
-      article-theme: body => {
-        let info = (
-          title: title,
-          subtitle: subtitle,
-          authors: (authors,).flatten(),
-          date: if date == none { datetime.today() } else { date },
-          institution: institution,
-          conference: conference,
-          location: location,
-        )
-        let variant = if type(article-variant) == function {
-          article-variant(info)
-        } else if article-variant == "article" {
-          article(title: title, subtitle: subtitle, authors: info.authors, date: info.date, size: 11pt)
-        } else if article-variant == "lecture" {
-          // the lecture has no title, the title of the slides is the course
-          lecture(course: title, authors: info.authors, date: info.date, size: 11pt)
-        } else if article-variant == "workbook" {
-          // like the lecture, the title of the slides is the course
-          workbook(course: title, authors: info.authors, date: info.date, size: 11pt)
-        } else {
-          // the subtitle of the slides takes the place of the course
-          report(title: title, course: subtitle, authors: info.authors, date: info.date, size: 11pt)
-        }
-        variant(body)
-      },
-    ),
-    config-methods(
-      alert: utils.alert-with-primary-color,
+  // footer text as in the PDF footer (footer.slides)
+  let footer-author = if authors-short == none {
+    if type(authors) != array { authors } else { authors.at(0) }
+  } else {
+    authors-short
+  }
 
-      init: (self: none, body) => {
-        set std.align(align)
-        set text(size: opts.size)
-
-        show heading: set text(fill: self.colors.primary)
-
-        set list(
-            marker: depth => [
-              #let msize = (1-depth/5) * 1em  //scale symbol with depth
-              #text(
-                baseline: (msize - 1em)/2,  //center the symbol vertically
-                size: msize,
-                fill: self.colors.primary,
-                sym.triangle.filled.r,
-              )
-            ],
-        )
-
-        show figure.caption: set text(size: 0.6em)
-        show figure.where(kind: table): set figure.caption(position: top)
-
-        show footnote.entry: set text(size: 0.7em)
-        set footnote.entry(gap: 0.2em)
-        // marker in the text superscripted, also for citations shown as
-        // footnotes (bib-as-footnote), which touying sets on the baseline
-        show footnote: set super(typographic: true, baseline: -0.5em, size: 0.6em)
-
-        show strong: self.methods.alert.with(self: self)
-
-        show raw: set text(font: opts.fonts.mono)
-
-        body
-      },
-    ),
-    config-colors(..opts.theme),
-    config-store(
-      title-slide: title-slide,
-      outline-slide: outline-slide,
-      // too long headings are cut to a single line
-      heading: self => context {
-        let current = current-heading(depth: self.slide-level)
-        if current != none { fit-line({
-          if current.numbering != none {
-            numbering(current.numbering, ..counter(heading).at(current.location())) + h(.3em)
-          }
-          current.body
-        }) }
-      },
-      footer-pagenum: context utils.slide-counter.display() + " / " + utils.last-slide-number,
-      header: self => (header.slides)(heading: utils.call-or-display(self, self.store.heading), progress-animation: progress-animation, slide: slide-geometry(self)),
-      footer: self => (footer.slides)(
-        author: if authors-short == none {
-          if type(authors) != array {authors} else {authors.at(0)}
-        } else {
-          authors-short
-        },
-        title: short(title),
+  // HTML export (experimental in Typst): <section> slides instead of touying
+  if target() == "html" {
+    // footnotes on the slide instead of endnotes (slides.js collects them)
+    show footnote: it => {
+      let n = context counter(footnote).display()
+      html.elem("sup", attrs: (class: "fn-marke"), n)
+      html.elem("span", attrs: (class: "fussnote"), [#html.elem("sup", n) #it.body])
+    }
+    // <title> of the page
+    set document(title: (title,).flatten().at(0, default: none))
+    // spacing is ignored in HTML (with a warning): a plain space instead
+    show h: [ ]
+    // MathML has no overline: as accent
+    show math.overline: it => math.accent(it.body, "‾")
+    html-slides(
+      title-info: (
+        title: title,
+        subtitle: subtitle,
+        authors: authors,
+        institution: institution,
+        conference: conference,
+        location: location,
         date: date,
-        pagenum: utils.call-or-display(self, self.store.footer-pagenum),
-        progress-animation: progress-animation,
-        slide: slide-geometry(self),
       ),
-    ),
-  )
-  body
+      footer: (author: footer-author, title: short(title), date: print-date(date)),
+      show-title: title-slide != none,
+      show-sections: section-slide != none,
+      body,
+    )
+  } else {
+    show: touying-slides.with(
+      config-page(
+        ..utils.page-args-from-aspect-ratio(aspect-ratio),
+        margin: (
+          top: page.height * 3.5%,
+          bottom: page.height * 2.6%,
+          x: margins.x,
+        ),
+        header: self => {
+          set std.align(top)
+          utils.call-or-display(self, self.store.header)
+        },
+        footer: self => {
+          set std.align(bottom)
+          set text(size: 10pt)
+          utils.call-or-display(self, self.store.footer)
+        },
+        header-ascent: 0pt,
+        footer-descent: 0pt,
+      ),
+      config-info(
+        title: title,
+        subtitle: subtitle,
+        authors: authors,
+        authors-short: authors-short,
+        date: date,
+        institution: institution,
+        conference: conference,
+        location: location,
+        extra: (
+          opts: opts
+        ),
+      ),
+      config-common(
+        new-section-slide-fn: if section-slide != auto {
+          section-slide
+        } else {
+          new-section-slide
+        },
+        show-bibliography-as-footnote: bib-as-footnote,
+        handout: handout,
+        show-notes-on-second-screen: notes,
+        export-mode: if article-mode { "article" } else { "slides" },
+        // a variant of this template renders the article mode (option
+        // article-variant), with the information of the slides; a function gets
+        // it as dictionary and returns a variant, e.g. info => workbook(..)
+        article-theme: body => {
+          let info = (
+            title: title,
+            subtitle: subtitle,
+            authors: (authors,).flatten(),
+            date: if date == none { datetime.today() } else { date },
+            institution: institution,
+            conference: conference,
+            location: location,
+          )
+          let variant = if type(article-variant) == function {
+            article-variant(info)
+          } else if article-variant == "article" {
+            article(title: title, subtitle: subtitle, authors: info.authors, date: info.date, size: 11pt)
+          } else if article-variant == "lecture" {
+            // the lecture has no title, the title of the slides is the course
+            lecture(course: title, authors: info.authors, date: info.date, size: 11pt)
+          } else if article-variant == "workbook" {
+            // like the lecture, the title of the slides is the course
+            workbook(course: title, authors: info.authors, date: info.date, size: 11pt)
+          } else {
+            // the subtitle of the slides takes the place of the course
+            report(title: title, course: subtitle, authors: info.authors, date: info.date, size: 11pt)
+          }
+          variant(body)
+        },
+      ),
+      config-methods(
+        alert: utils.alert-with-primary-color,
+
+        init: (self: none, body) => {
+          set std.align(align)
+          set text(size: opts.size)
+
+          show heading: set text(fill: self.colors.primary)
+
+          set list(
+              marker: depth => [
+                #let msize = (1-depth/5) * 1em  //scale symbol with depth
+                #text(
+                  baseline: (msize - 1em)/2,  //center the symbol vertically
+                  size: msize,
+                  fill: self.colors.primary,
+                  sym.triangle.filled.r,
+                )
+              ],
+          )
+
+          show figure.caption: set text(size: 0.6em)
+          show figure.where(kind: table): set figure.caption(position: top)
+
+          show footnote.entry: set text(size: 0.7em)
+          set footnote.entry(gap: 0.2em)
+          // marker in the text superscripted, also for citations shown as
+          // footnotes (bib-as-footnote), which touying sets on the baseline
+          show footnote: set super(typographic: true, baseline: -0.5em, size: 0.6em)
+
+          show strong: self.methods.alert.with(self: self)
+
+          show raw: set text(font: opts.fonts.mono)
+
+          body
+        },
+      ),
+      config-colors(..opts.theme),
+      config-store(
+        title-slide: title-slide,
+        outline-slide: outline-slide,
+        // too long headings are cut to a single line
+        heading: self => context {
+          let current = current-heading(depth: self.slide-level)
+          if current != none { fit-line({
+            if current.numbering != none {
+              numbering(current.numbering, ..counter(heading).at(current.location())) + h(.3em)
+            }
+            current.body
+          }) }
+        },
+        footer-pagenum: context utils.slide-counter.display() + " / " + utils.last-slide-number,
+        header: self => (header.slides)(heading: utils.call-or-display(self, self.store.heading), progress-animation: progress-animation, slide: slide-geometry(self)),
+        footer: self => (footer.slides)(
+          author: footer-author,
+          title: short(title),
+          date: date,
+          pagenum: utils.call-or-display(self, self.store.footer-pagenum),
+          progress-animation: progress-animation,
+          slide: slide-geometry(self),
+        ),
+      ),
+    )
+    body
+  }
 
 }}

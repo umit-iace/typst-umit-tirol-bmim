@@ -5,3 +5,4 @@
 #import "layout.typ": poster-box, flyer-heading, flyer-badge
 #import "colors.typ": color, color-cd2026, color-cd2020, color-theme
 #import "slides.typ": title-slide, outline-slide
+#import "html.typ": dual
