@@ -138,7 +138,7 @@ except `flyer`, `letter` and `slides`.
 | `letter` | `subject`, `date`, `location`, `recipient` (`name`, `address`, `pro`, `institution`), `sender` (`name`, `pos`, `institute`, `department`, `tel`, `fax`, `email`, `signature`); keys not given are `none` |
 | `poster` | `title`, `authors`, `page` (`"a2"`), `orientation` (`"landscape"`, `"portrait"`), `date`, `event`, `location`, `contact` |
 | `report` | `title`, `course`, `authors`, `date`, `show-solution` |
-| `slides` | `title`, `subtitle`, `conference`, `institution`, `location`, `authors`, `authors-short`, `date`, `bib-as-footnote` (`true`), `aspect-ratio` (`"16-9"`, `"16-10"`, `"4-3"`), `font`, `align`, `progress-animation` (`(slides: bool, section: bool)`), `size`, `handout`, `article-mode` (`false`, render as document, see below), `article-variant` (`"report"`, `"article"`, `"lecture"`, `"workbook"` or a function, see below), `notes`, `margins`, `title-slide`, `outline-slide`, `section-slide` (`auto`, `none` or a touying slide function, see below) |
+| `slides` | `title`, `subtitle`, `conference`, `institution`, `location`, `authors`, `authors-short`, `date`, `bib-as-footnote` (`true`), `aspect-ratio` (`"16-9"`, `"16-10"`, `"4-3"`), `font`, `align`, `progress-animation` (`(slides: bool, section: bool)`), `size`, `handout`, `article-mode` (`false`, render as document, see below), `article-variant` (`"report"`, `"article"`, `"lecture"`, `"workbook"` or a function, see below), `notes`, `margins`, `title-slide`, `outline-slide`, `section-slide` (`auto`, `none` or a touying slide function, see below), `slide-level` (`2`: `=` section, `==` slide; `3`: `=` section, `==` subsection, `===` slide), `html` (extensions of the HTML output, see below) |
 | `thesis` | `program` (`"Master"`, `"Bachelor"`), `university` (`"LFUI"`, `"UMIT"`), `title`, `subtitle`, `author` (required), `date`, `advisor` (`(name, university, department, unit)` or an array of them: supervisor, co-supervisor; keys not given are `none`), `abstract` (`(english, german)`), `thanks`, `oneside` (`false`) |
 | `workbook` | `course`, `authors`, `date`, `show-solution`, `task-show-points`, `oneside` (`false`) |
 
@@ -239,14 +239,49 @@ page with a `<section>` per slide, which presents itself in the browser
 Typst's HTML export is experimental, so is this output. `= Section` gives a
 section slide (unless `section-slide: none` or `<touying:skip>`), `== Slide` a
 slide; `#bmim.title-slide()` and `#bmim.outline-slide()` give their HTML
-counterparts. `#pause`, `#meanwhile`, `#uncover("n-")[..]` and `#only("n-")[..]`
+counterparts. With `slide-level: 3`, `== Subsection` starts no slide (as in
+touying) and `=== Slide` is a slide; an outline slide inside a section then
+lists the subsections of that section and highlights the current one, or the
+one whose heading follows directly (unless `cover-lvl` is given; the PDF
+outline slide is unchanged). `#pause`, `#meanwhile`, `#uncover("n-")[..]` and `#only("n-")[..]`
 become steps (only the start of a range counts), article-only content and
 speaker notes are left out, as are touying's `#slide[..]` and other touying
 animations. Own slide functions of the options `title-slide`,
 `outline-slide` and `section-slide` give the default HTML slide.
 `bmim.dual(kind, pdf, ..)` gives content an own HTML form: `kind` `"span"` or
 `"div"` with `body` (and `class`, `style`), `"switch"` with `contents` shown one
-after another, or `"qed"`.
+after another, `"qed"`, or `"html"` with `body` used as it is, also for
+headings and slide functions (e.g. an outline slide only in the HTML).
+
+The option `html` of `slides` extends the HTML output (all keys optional):
+- `markers: (kind: (data, convert) => content)`: own kinds of `dual`, checked
+  before the built-in ones; `data` holds the named arguments of `dual`,
+  `convert(content)` converts nested content.
+- `outline: (title, entries, active) => content`: draws outline slides
+  (default: numbered boxes); `entries` are the titles listed, `active` the
+  index highlighted or `none`, `title` the section (with `slide-level: 3`,
+  otherwise `none`). The default list shows that title in the slide header, an
+  own `outline` draws it itself; `outline-slide(title: ..)` sets the header in
+  both cases.
+- `head`, `tail`: content placed before the slides (e.g. extra
+  `html.elem("style", read("my.css"))`) and after them, before the
+  presentation scripts. `html` exists only in the HTML export: write them as
+  `context html.elem(..)` if the document is also compiled to PDF.
+
+```typ
+#show: bmim.slides(title: [Title], html: (
+  markers: (demo: (data, convert) => html.elem("div", attrs: (class: "demo eingabe"), convert(data.body))),
+  tail: context html.elem("script", read("demo.js")),
+))
+#bmim.dual("demo", [PDF version], body: [HTML version])
+```
+
+Scripts of embedded content work with the presentation through these
+conventions: elements with the class `eingabe` keep their keys, clicks and
+(outside pen mode) pen input, e.g. the controls of a simulation; the window
+events `bmim-folie` (`detail`: the slide shown, on every change) and
+`bmim-modus` (`detail`: `{vortrag, folie}`, presentation mode switched on or
+off, also once at the start) tell when to start or stop animations.
 
 ### Helpers
 

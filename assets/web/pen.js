@@ -386,7 +386,9 @@
       }
       art = aktion;
     } else {
-      if (!stift && (!modus || (e.pointerType === "touch" && stiftGesehen) || (e.pointerType === "mouse" && e.button !== 0))) return;
+      // outside pen mode a pen operates the controls of embedded content (class eingabe)
+      if (stift ? !modus && e.target.closest(".eingabe")
+                : !modus || (e.pointerType === "touch" && stiftGesehen) || (e.pointerType === "mouse" && e.button !== 0)) return;
       e.preventDefault();
       e.stopPropagation();
     }

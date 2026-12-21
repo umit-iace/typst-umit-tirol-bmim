@@ -1,4 +1,10 @@
 // Presentation mode. Keys: right/left arrow, space, PageUp/PageDown, Home, End; O (or Ü): overview, F: fullscreen
+// For scripts of embedded content (contract, see README "Slides as HTML"):
+// - elements with the class "eingabe" keep their keys and clicks (and pen
+//   input outside pen mode, pen.js), e.g. controls of a simulation;
+// - window events "bmim-folie" (detail: the slide shown, on every change) and
+//   "bmim-modus" (detail: {vortrag, folie}, presentation mode on or off, also
+//   once at the start) to start or stop animations.
 (() => {
   let folien = [...document.querySelectorAll(".folie")];
   const wurzel = document.documentElement;
@@ -22,6 +28,7 @@
     vortrag = an;
     wurzel.classList.toggle("vortrag", an);
     if (!an) folien[nr].scrollIntoView();
+    dispatchEvent(new CustomEvent("bmim-modus", { detail: { vortrag: an, folie: folien[nr] } }));
   };
   const ausAdresse = () => {
     const m = /^#folie-(\d+)(?:\.(\d+))?$/.exec(location.hash);
@@ -41,7 +48,7 @@
     const k = e.key.toLowerCase();
     if (k === "o" || k === "ü") return modus(!vortrag);
     if (k === "f") return document.fullscreenElement ? document.exitFullscreen() : wurzel.requestFullscreen();
-    if (!vortrag) return;
+    if (!vortrag || (e.target.closest && e.target.closest(".eingabe"))) return;
     if (["arrowright", "arrowdown", "pagedown", " "].includes(k)) vor();
     else if (["arrowleft", "arrowup", "pageup"].includes(k)) zurueck();
     else if (k === "home") zeige(0, 0);
@@ -50,6 +57,7 @@
     e.preventDefault();
   });
   addEventListener("click", e => {
+    if (e.target.closest && e.target.closest(".eingabe")) return;
     if (!vortrag) {
       const f = e.target.closest(".folie");
       if (f) { zeige(folien.indexOf(f), 0); modus(true); }

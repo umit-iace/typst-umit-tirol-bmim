@@ -3,8 +3,9 @@
 // touying but converts its content into <section> slides, which the embedded
 // slides.css/slides.js/pen.js turn into a presentation. Typst's HTML export is
 // experimental, so is this.
-// Levels as on the PDF slides (slide-level 2): = section (section slide),
-// == slide. Class names, ids and data-* attributes are the contract with the
+// Levels as on the PDF slides (option slide-level): = section (section
+// slide), == slide; with slide-level 3 == is a subsection (entry of the
+// section's outline) and === the slide. Class names, ids and data-* attributes are the contract with the
 // CSS/JS in assets/web/ and therefore stay as they are (German).
 #import "helpers.typ": umit-logo, institute-logo, print-date
 
@@ -48,6 +49,8 @@
   if kind in ("touying-article-only", "touying-article-text") { return () }
   // touying-set-config (e.g. #show: appendix): only its body matters here
   if kind == "touying-set-config" { return flatten(c.value.body) }
+  // dual("html", body: ..): HTML-only content that may hold headings and slides
+  if is-marker(c) and c.value.type == "html" { return flatten(c.value.body) }
   // uncover/only("2-")[..]: content as step from the given subslide on
   // shortcut: only the start of the range is used, an end ("2-3") is ignored
   if kind == "touying-fn-wrapper" {
@@ -68,9 +71,12 @@
   if c.at("label", default: none) == <html-pdf> { return () }
   // a set/show rule in the text wraps all following content (headings
   // included): flatten it and give the styles to each piece; structure
-  // (headings, markers, list items) is kept bare, so it loses the styles
+  // (headings, markers, list items) is kept bare, so it loses the styles.
+  // Without structure inside it stays whole (one paragraph, not one per piece).
   if c.func() == f-styled {
-    return flatten(c.child).map(x => if x.func() in (heading, metadata, pagebreak, parbreak, f-space, list.item, enum.item) { x } else { f-styled(x, c.styles) })
+    let pieces = flatten(c.child)
+    if not pieces.any(x => x.func() in (heading, metadata, pagebreak, list.item, enum.item)) { return (c,) }
+    return pieces.map(x => if x.func() in (heading, metadata, pagebreak, parbreak, f-space, list.item, enum.item) { x } else { f-styled(x, c.styles) })
   }
   if c.func() != f-seq { return (c,) }
   c.children.map(flatten).flatten()
@@ -87,23 +93,26 @@
 #let css-column(s) = if type(s) == fraction { repr(s) } else if type(s) in (ratio, relative, length) { css-length(s) } else { "auto" }
 
 // Convert slide content; `steps`: #pause/#meanwhile split it into steps
-#let convert(c, steps: false) = {
+#let convert(c, steps: false, markers: (:)) = {
+  let conv(x) = convert(x, markers: markers)
   let one(c) = {
     let f = c.func()
     if is-marker(c) {
       let v = c.value
-      if v.type == "span" { el("span", class: v.at("class", default: none), style: v.at("style", default: none), convert(v.body)) }
-      else if v.type == "div" { el("div", class: v.at("class", default: none), style: v.at("style", default: none), convert(v.body)) }
+      // own kinds (option html.markers) before the built-in ones
+      if v.type in markers { (markers.at(v.type))(v, conv) }
+      else if v.type == "span" { el("span", class: v.at("class", default: none), style: v.at("style", default: none), conv(v.body)) }
+      else if v.type == "div" { el("div", class: v.at("class", default: none), style: v.at("style", default: none), conv(v.body)) }
       else if v.type == "from" {
-        if v.from <= 0 { convert(v.body) } else { el("div", class: "schritt", data-schritt: str(v.from), convert(v.body)) }
+        if v.from <= 0 { conv(v.body) } else { el("div", class: "schritt", data-schritt: str(v.from), conv(v.body)) }
       }
       else if v.type == "switch" {
         el("div", class: "wechsel", v.contents.enumerate().map(((i, x)) =>
-          el("div", class: "schritt", data-schritt: str(i), convert(x))).join())
+          el("div", class: "schritt", data-schritt: str(i), conv(x))).join())
       }
       else if v.type == "qed" { el("span", class: "qed", [□]) }
     } else if f == f-styled {
-      f-styled(convert(c.child), c.styles)
+      f-styled(conv(c.child), c.styles)
     } else if f == grid {
       let cols = c.fields().at("columns", default: 1)
       let cols = if type(cols) == int { ("auto",) * cols } else { cols.map(css-column) }
@@ -126,7 +135,7 @@
             if type(f.at("y", default: auto)) == int { t.push("grid-row:" + str(f.y + 1)) }
             if t.len() > 0 { t.join(";") }
           }
-          el("div", style: pos, convert(if z.func() == grid.cell { z.body } else { z }))
+          el("div", style: pos, conv(if z.func() == grid.cell { z.body } else { z }))
         }).join())
     } else if f == table {
       // own table instead of Typst's HTML table, so steps (uncover) in the
@@ -135,7 +144,7 @@
       let n = if type(n) == int { n } else { n.len() }
       let no-lines(zs) = zs.filter(z => z.func() not in (table.hline, table.vline))
       let rows(zs, tag) = no-lines(zs).chunks(n).map(row => el("tr", row.map(z =>
-        el(tag, convert(if z.func() == table.cell { z.body } else { z }))).join())).join()
+        el(tag, conv(if z.func() == table.cell { z.body } else { z }))).join())).join()
       // table.header as <thead>, otherwise the whole header counts as one cell
       let head = c.children.filter(z => z.func() == table.header).map(h => h.children).sum(default: ())
       let cells = c.children.filter(z => z.func() != table.header)
@@ -145,12 +154,12 @@
         rows(cells, "td")
       })
     } else if f == align and c.alignment.x == center {
-      el("div", class: "mitte", convert(c.body))
+      el("div", class: "mitte", conv(c.body))
     } else if f in (align, block, pad, scale, move, place) {
       // placed content flows, spacing and scaling are left to the CSS
-      convert(c.body)
+      conv(c.body)
     } else if f == stack {
-      c.children.filter(x => type(x) == content).map(x => el("div", convert(x))).join()
+      c.children.filter(x => type(x) == content).map(x => el("div", conv(x))).join()
     } else if f in (hide, v) {
       []
     } else if f == box {
@@ -161,9 +170,9 @@
       let style = if share == none { none }
         else if share != 0% { "width:" + str(share / 1%) + "%" }
         else { "width:" + str(calc.round(fixed.to-absolute() / 18pt, digits: 2)) + "em" }
-      if c.body == none { [] } else { el("span", class: "kiste", style: style, convert(c.body)) }
+      if c.body == none { [] } else { el("span", class: "kiste", style: style, conv(c.body)) }
     } else if f == emph {
-      emph(convert(c.body))
+      emph(conv(c.body))
     } else if f == line {
       html.elem("hr", attrs: (class: "strich"))
     } else if f in (rect, square, circle, ellipse, polygon, curve) {
@@ -197,7 +206,7 @@
       if buffer.len() > 0 { out.push(wrap(step, buffer.join())); buffer = () }
       let tag = if k.func() == std.list.item { "ul" } else { "ol" }
       if list == none { list = (tag: tag, items: ()) }
-      let body = convert(k.body)
+      let body = conv(k.body)
       list.items.push(
         if step == 0 { el("li", body) }
         else { el("li", class: "schritt", data-schritt: str(step), body) }
@@ -211,8 +220,11 @@
   out.join()
 }
 
-// Outline as list of numbered boxes; `active`: highlighted section or none
-#let outline-html(sections, active) = el("ol", class: "gliederung",
+// Outline as list of numbered boxes; `active`: highlighted entry or none.
+// Default of the option html.outline, which gets the title of the section
+// whose subsections are listed (slide-level 3, otherwise none) in addition.
+// The list does not show that title, so the header does (see html-slides).
+#let outline-html(title, sections, active) = el("ol", class: "gliederung",
   sections.enumerate().map(((i, t)) =>
     el("li", class: if active == none or i == active { "aktiv" } else { "blass" }, el("span", t))).join())
 
@@ -236,22 +248,41 @@
 // title-info: (title, subtitle, authors, institution, conference, location,
 // date) for the title slide, as title-slide in the PDF; footer: (author,
 // title, date) as the footer of the PDF; show-title, show-sections: false for
-// the options title-slide/section-slide none
-#let html-slides(title-info: none, footer: none, show-title: true, show-sections: true, body) = {
+// the options title-slide/section-slide none; slide-level: 2 or 3 (option
+// slide-level); markers, outline, head, tail: option html of slides()
+#let html-slides(title-info: none, footer: none, show-title: true, show-sections: true, slide-level: 2, markers: (:), outline: outline-html, head: none, tail: none, body) = {
   // split the content at the headings into slides
   let sections = () // titles of the sections for the outline
+  // slide-level 3: titles of the subsections per section (first: before any
+  // section) and the title of the current section
+  let subsections = ((),)
+  let section-titles = (none,)
   let slides = ()
   let last-title = none
   for k in flatten(body) {
     let level = if k.func() == heading { k.at("level", default: k.at("depth", default: 1)) }
-    if level != none and level <= 2 {
+    if level != none and level <= slide-level {
       let lbl = k.at("label", default: none)
       if level == 1 {
         if lbl != <touying:unoutlined> { sections.push(k.body) }
+        subsections.push(())
+        section-titles.push(k.body)
         if show-sections and lbl != <touying:skip> {
           slides.push((kind: "kapitel", title: k.body))
         }
         // content right after the section heading is a slide with its title
+        slides.push((kind: "folie", title: k.body, content: (), implicit: true))
+      } else if level < slide-level {
+        // subsection (slide-level 3): no slide of its own, as in touying
+        if lbl != <touying:unoutlined> {
+          subsections.last().push(k.body)
+          // an outline slide directly before it highlights it
+          let n = slides.len()
+          let prev = if n >= 2 { slides.at(n - 2) } else { (kind: none) }
+          if prev.kind == "gliederung" and prev.follow and slides.last().content.all(is-invisible) {
+            slides.at(n - 2).active = subsections.last().len() - 1
+          }
+        }
         slides.push((kind: "folie", title: k.body, content: (), implicit: true))
       } else {
         slides.push((kind: "folie", title: k.body, content: ()))
@@ -261,7 +292,14 @@
       if k.value.slide == "title" {
         if show-title { slides.push((kind: "titelfolie")) }
       } else {
-        slides.push(k.value + (kind: "gliederung"))
+        // as outline-slide in the PDF: cover-lvl n highlights entry n - 1;
+        // slide-level 3: the subsections of the current section, with the
+        // current one highlighted (or the one whose heading directly follows)
+        let section = subsections.len() - 1
+        let follow = slide-level > 2 and section > 0 and k.value.cover-lvl <= 1
+        let active = if k.value.cover-lvl > 1 { k.value.cover-lvl - 2 }
+          else if follow and subsections.last().len() > 0 { subsections.last().len() - 1 }
+        slides.push(k.value + (kind: "gliederung", section: if slide-level > 2 and section > 0 { section }, active: active, follow: follow))
       }
       // content after a slide function belongs to a new slide, as in touying
       slides.push((kind: "folie", title: last-title, content: (), implicit: true))
@@ -279,6 +317,7 @@
     + ".titelfolie .hintergrund, .kapitel .hintergrund { background: url(data:image/jpeg;base64,"
     + base64(read("/assets/background_bettelwurf.jpg", encoding: none))
     + ") center bottom / cover; }")
+  head
   let background = el("div", class: "hintergrund", [])
   let number = 0
   el("main", id: "folien", for s in slides {
@@ -315,16 +354,19 @@
     } else {
       el("header", {
         el("span", class: "logo", institute-logo(alt: ""))
-        el("h2", if s.kind == "gliederung" { s.at("title", default: none) } else { s.title })
+        el("h2", if s.kind != "gliederung" { s.title }
+          else if s.at("title", default: none) != none { s.title }
+          // the default list leaves the section title to the header, an own
+          // outline gets it as argument and draws it itself (or not)
+          else if outline == outline-html and s.section != none { section-titles.at(s.section) })
         el("span", class: "logo", umit-logo(subtitle: false, alt: ""))
       })
       el("div", class: "inhalt", el("div", class: "satz",
         if s.kind == "gliederung" {
-          // as outline-slide in the PDF: cover-lvl n highlights section n - 1
-          let active = s.cover-lvl - 2
-          outline-html(sections, if active >= 0 { active })
+          if s.section == none { outline(none, sections, s.active) }
+          else { outline(section-titles.at(s.section), subsections.at(s.section), s.active) }
         } else {
-          convert(s.content.join(), steps: true)
+          convert(s.content.join(), steps: true, markers: markers)
         }
       ))
       el("footer", {
@@ -335,6 +377,8 @@
       })
     })
   })
+  // before slides.js, so their listeners see its first events
+  tail
   html.elem("script", read("/assets/web/slides.js"))
   html.elem("script", read("/assets/web/pen.js"))
 }

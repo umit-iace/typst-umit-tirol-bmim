@@ -807,6 +807,8 @@
   section-slide: auto, // auto, none, function
   title-slide: auto, // auto, none, function (like section-slide)
   outline-slide: auto, // auto, none, function (like section-slide)
+  slide-level: 2, // 2 (= section, == slide) or 3 (= section, == subsection, === slide)
+  html: (:), // extensions of the HTML export: (markers: (kind: (data, convert) => content), outline: (title, entries, active) => content, head: content, tail: content)
   ..chosen,
 ) = { body => context {
   assert(
@@ -821,6 +823,26 @@
     assert(
       value in (auto, none) or type(value) == function,
       message: "Option '" + name + "' must be auto, none or a function, but was set to " + repr(value),
+    )
+  }
+  assert-one-of("slide-level", slide-level, (2, 3))
+  assert(type(html) == dictionary, message: "Option 'html' must be a dictionary, but was set to " + repr(html))
+  let unknown = html.keys().filter(k => k not in ("markers", "outline", "head", "tail"))
+  assert(unknown.len() == 0, message: "Unknown key(s) of option 'html': " + unknown.join(", "))
+  let markers = html.at("markers", default: (:))
+  assert(
+    type(markers) == dictionary and markers.values().all(f => type(f) == function),
+    message: "Option 'html.markers' must be a dictionary of functions, but was set to " + repr(markers),
+  )
+  assert(
+    type(html.at("outline", default: none)) in (function, type(none)),
+    message: "Option 'html.outline' must be a function, but was set to " + repr(html.at("outline", default: none)),
+  )
+  for key in ("head", "tail") {
+    let value = html.at(key, default: none)
+    assert(
+      type(value) in (content, type(none)),
+      message: "Option 'html." + key + "' must be content or none, but was set to " + repr(value),
     )
   }
   option-set(
@@ -848,13 +870,15 @@
     // footnotes on the slide instead of endnotes (slides.js collects them)
     show footnote: it => {
       let n = context counter(footnote).display()
-      html.elem("sup", attrs: (class: "fn-marke"), n)
-      html.elem("span", attrs: (class: "fussnote"), [#html.elem("sup", n) #it.body])
+      std.html.elem("sup", attrs: (class: "fn-marke"), n)
+      std.html.elem("span", attrs: (class: "fussnote"), [#std.html.elem("sup", n) #it.body])
     }
     // <title> of the page
     set document(title: (title,).flatten().at(0, default: none))
-    // spacing is ignored in HTML (with a warning): a plain space instead
-    show h: [ ]
+    // elastic spacing (h(1fr)) is ignored in HTML (with a warning): a plain
+    // space instead; fixed spacing stays (MathML <mspace> in equations) as
+    // does all spacing in drawings (html.frame, where target() is "paged")
+    show h: it => if type(it.amount) != fraction { it } else { context if target() == "html" [ ] else { it } }
     // MathML has no overline: as accent
     show math.overline: it => math.accent(it.body, "‾")
     html-slides(
@@ -870,6 +894,8 @@
       footer: (author: footer-author, title: short(title), date: print-date(date)),
       show-title: title-slide != none,
       show-sections: section-slide != none,
+      slide-level: slide-level,
+      ..html,
       body,
     )
   } else {
@@ -912,6 +938,7 @@
         } else {
           new-section-slide
         },
+        slide-level: slide-level,
         show-bibliography-as-footnote: bib-as-footnote,
         handout: handout,
         show-notes-on-second-screen: notes,
