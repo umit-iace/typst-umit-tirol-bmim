@@ -4,6 +4,9 @@
 #   // expect-error: <text>   compilation must fail with <text> in the error
 #   // expect-text: <text>    compilation must succeed, <text> must be in the
 #                             PDF (whitespace is normalized)
+#   // expect-html: <text>    compiled as HTML (--features html --format
+#                             html) without warnings, <text> must be in the
+#                             output; no visual comparison
 # Without expect-error, the file must compile without warnings, and each page
 # (PNG) must match the reference image tests/ref/<name>/<page>.png; the
 # difference of a failed comparison is saved in tests/diff/<name>-<page>.png,
@@ -88,6 +91,32 @@ for file in tests/*.typ; do
 	name=$(basename "$file" .typ)
 	errors=$(sed -n 's|^// expect-error: ||p' "$file")
 	texts=$(sed -n 's|^// expect-text: ||p' "$file")
+	htmls=$(sed -n 's|^// expect-html: ||p' "$file")
+
+	if [ -n "$htmls" ]; then
+		output=$(typst compile --root . "${fonts[@]}" --features html --format html "$file" "$tmp/$name.html" 2>&1)
+		if [ $? -ne 0 ]; then
+			fail "$name" "HTML compilation failed:"
+			echo "$output" | head -5 | sed 's/^/    /'
+			continue
+		fi
+		# Typst always warns that its HTML export is experimental
+		if grep "^warning:" <<< "$output" | grep -qv "html export is under active development"; then
+			fail "$name" "HTML compilation produced warnings:"
+			echo "$output" | head -3 | sed 's/^/    /'
+			continue
+		fi
+		ok=true
+		while IFS= read -r expected; do
+			if ! grep -qF -- "$expected" "$tmp/$name.html"; then
+				fail "$name" "HTML does not contain '$expected'"
+				ok=false
+				break
+			fi
+		done <<< "$htmls"
+		$ok && passed=$((passed + 1))
+		continue
+	fi
 	output=$(typst compile --root . "${fonts[@]}" "$file" "$tmp/$name.pdf" 2>&1)
 	status=$?
 

@@ -2,7 +2,7 @@
 
 // various environments
 #import "@preview/rustycure:0.2.0": qr-code
-#import "@preview/touying:0.8.0": *
+#import "@preview/touying:0.8.1": *
 #import "@preview/theorion:0.6.0": *
 #import cosmos.clouds: *
 

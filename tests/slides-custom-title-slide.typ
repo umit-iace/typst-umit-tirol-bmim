@@ -1,7 +1,7 @@
 // expect-text: Own title: Control design strategies (arg)
 // expect-text: by A and B
 #import "/src/lib.typ" as bmim
-#import "@preview/touying:0.8.0": touying-slide-wrapper, touying-slide
+#import "@preview/touying:0.8.1": touying-slide-wrapper, touying-slide
 #show: bmim.slides(
   title: ([Control design strategies], [Short]),
   authors: ([A], [B]),

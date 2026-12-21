@@ -1,6 +1,6 @@
 // expect-text: Own outline: Contents (cover 2)
 #import "/src/lib.typ" as bmim
-#import "@preview/touying:0.8.0": touying-slide-wrapper, touying-slide
+#import "@preview/touying:0.8.1": touying-slide-wrapper, touying-slide
 #show: bmim.slides(
   title: [T],
   authors: [A],

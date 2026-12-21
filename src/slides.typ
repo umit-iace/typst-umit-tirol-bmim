@@ -1,4 +1,4 @@
-#import "@preview/touying:0.8.0": *
+#import "@preview/touying:0.8.1": *
 #import "helpers.typ": print-date, pick-logo, place-institute-logo, umit-lang
 #import "options.typ": options
 
@@ -49,9 +49,14 @@
   image(height: 100%, "./../assets/background_bettelwurf.jpg")
 ) + box(fill: self.colors.primary.transparentize(65%).lighten(50%), height:100%, width: 100%)
 
+// Tag a touying-slide-wrapper for the HTML export (html.typ), which renders
+// the slide itself from `data` instead of calling the touying slide function;
+// touying ignores the extra key
+#let html-tag(wrapper, ..data) = block[#metadata(wrapper.body.value + (html: data.named()))<touying-temporary-mark>]
+
 #let title-slide(
   ..args,
-) = touying-slide-wrapper(self => {
+) = html-tag(slide: "title", touying-slide-wrapper(self => {
   // not shown in article mode, the report variant has its own title block
   if self.at("article-mode", default: false) { return touying-slide(self: self, []) }
   let custom = custom-slide(self, "title-slide", args)
@@ -204,12 +209,12 @@
     ))
   }
   touying-slide(self: self, body)
-})
+}))
 
 #let outline-slide(
   cover-lvl: 1,
   ..args,
-) = touying-slide-wrapper(self => {
+) = html-tag(slide: "outline", cover-lvl: cover-lvl, title: args.named().at("title", default: none), touying-slide-wrapper(self => {
   // not shown in article mode, the report variant has its own outline
   if self.at("article-mode", default: false) { return touying-slide(self: self, []) }
   let custom = custom-slide(self, "outline-slide", arguments(cover-lvl: cover-lvl, ..args))
@@ -246,7 +251,7 @@
   }
 
   touying-slide(self: self, body)
-})
+}))
 
 #let new-section-slide(
   level: 1,
